@@ -1,0 +1,6 @@
+{
+  "name": "ShebaBD",
+  "description": "Bangladesh local service directory and provider listing app with District/Upazila filtering, map pins, Bengali & English labels, provider self-registration, reviews, and AI visual helper.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

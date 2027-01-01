@@ -1,0 +1,105 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account preferences and last selected area in ShebaBD.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "displayName": { "type": "string", "description": "Display name shown on reviews and profile." },
+        "languageMode": { "type": "string", "enum": ["BOTH", "BN", "EN"], "description": "UI language preference." },
+        "division": { "type": "string", "description": "Preferred Bangladesh division." },
+        "district": { "type": "string", "description": "Preferred Bangladesh district." },
+        "upazila": { "type": "string", "description": "Preferred Bangladesh upazila/thana." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "languageMode", "createdAt", "updatedAt"]
+    },
+    "FavoriteProvider": {
+      "title": "FavoriteProvider",
+      "description": "A user's bookmarked service provider reference.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "providerId": { "type": "string", "description": "Referenced provider document ID." },
+        "providerName": { "type": "string", "description": "Cached display name of provider." },
+        "categoryId": { "type": "string", "description": "Category key of provider." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "providerId", "providerName", "categoryId", "createdAt"]
+    },
+    "ServiceProvider": {
+      "title": "ServiceProvider",
+      "description": "Local Bangladesh service provider listing with district/upazila filtering, contact details, coordinates, and admin approval flag.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the creator." },
+        "fullName": { "type": "string", "description": "Provider full name or establishment name." },
+        "businessName": { "type": "string", "description": "Optional shop or service center name." },
+        "categoryId": { "type": "string", "description": "Service category key." },
+        "mobileNumber": { "type": "string", "description": "Direct call mobile/helpline number." },
+        "whatsappNumber": { "type": "string", "description": "WhatsApp number (empty if not available)." },
+        "division": { "type": "string", "description": "Bangladesh division name." },
+        "district": { "type": "string", "description": "Bangladesh district name." },
+        "upazila": { "type": "string", "description": "Bangladesh upazila or thana name." },
+        "addressDetail": { "type": "string", "description": "Village, market, road, or landmark address." },
+        "bio": { "type": "string", "description": "Experience, services offered, or bio." },
+        "serviceHours": { "type": "string", "description": "Opening hours or 24/7 emergency availability." },
+        "latitude": { "type": "number", "description": "Shop/office latitude in Bangladesh." },
+        "longitude": { "type": "number", "description": "Shop/office longitude in Bangladesh." },
+        "isApproved": { "type": "boolean", "description": "Admin moderation flag; only approved listings go live to all users." },
+        "sourceType": { "type": "string", "enum": ["COMMUNITY", "PUBLIC_DIRECTORY"], "description": "Origin of the listing." },
+        "photoLabel": { "type": "string", "description": "Optional bundled avatar preset key (agro, electronics, etc.)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["ownerId", "fullName", "categoryId", "mobileNumber", "whatsappNumber", "division", "district", "upazila", "addressDetail", "bio", "serviceHours", "latitude", "longitude", "isApproved", "sourceType", "createdAt", "updatedAt"]
+    },
+    "ProviderReview": {
+      "title": "ProviderReview",
+      "description": "User rating and review for a service provider.",
+      "type": "object",
+      "properties": {
+        "reviewerUid": { "type": "string", "description": "Firebase Auth UID of the reviewer." },
+        "reviewerName": { "type": "string", "description": "Reviewer display name." },
+        "rating": { "type": "integer", "description": "Star rating from 1 to 5." },
+        "comment": { "type": "string", "description": "Review text." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["reviewerUid", "reviewerName", "rating", "comment", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Document existence grants moderator/admin privileges.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "description": "Moderator role label." }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role registry."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user preferences."
+    },
+    "/users/{userId}/favorites/{providerId}": {
+      "schema": { "$ref": "#/entities/FavoriteProvider" },
+      "description": "User's bookmarked service providers."
+    },
+    "/providers/{providerId}": {
+      "schema": { "$ref": "#/entities/ServiceProvider" },
+      "description": "Local Bangladesh service provider directory listings."
+    },
+    "/providers/{providerId}/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ProviderReview" },
+      "description": "Community ratings and reviews for a provider."
+    }
+  }
+}

@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">ShebaBD</string>
+    <string name="app_tagline_bn">সেবা বিডি — আপনার এলাকার বিশ্বস্ত সার্ভিস ডিরেক্টরি</string>
+    <string name="app_tagline_en">Trusted local service directory across Bangladesh</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="nav_home">Explore</string>
+    <string name="nav_map">Map</string>
+    <string name="nav_ai">AI Point</string>
+    <string name="nav_join">Join</string>
+    <string name="nav_profile">Profile</string>
+    <string name="search_placeholder">Search mechanic, hospital, area…</string>
+    <string name="action_call">Call</string>
+    <string name="action_whatsapp">WhatsApp</string>
+    <string name="action_map">Map</string>
+    <string name="action_directions">Directions</string>
+    <string name="action_save">Save</string>
+    <string name="action_saved">Saved</string>
+    <string name="join_provider_title">Join as a Service Provider</string>
+    <string name="join_provider_title_bn">সার্ভিস প্রোভাইডার হিসেবে যুক্ত হোন</string>
+    <string name="error_generic">Something went wrong. Please try again.</string>
+    <string name="cd_app_logo">ShebaBD app logo</string>
+    <string name="cd_hero_banner">Stylized river delta map of Bangladesh with service pins</string>
+    <string name="cd_provider_avatar">Service provider photo</string>
+    <string name="cd_empty_directory">Empty directory illustration</string>
+</resources>

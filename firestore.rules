@@ -1,0 +1,211 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'si7350372@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.languageMode is string && data.languageMode in ['BOTH', 'BN', 'EN'] &&
+             (!('division' in data) || data.division == null || (data.division is string && data.division.size() <= 50)) &&
+             (!('district' in data) || data.district == null || (data.district is string && data.district.size() <= 50)) &&
+             (!('upazila' in data) || data.upazila == null || (data.upazila is string && data.upazila.size() <= 60)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFavorite(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.providerId is string && isValidId(data.providerId) &&
+             data.providerName is string && data.providerName.size() >= 1 && data.providerName.size() <= 120 &&
+             data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 60 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidProvider(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+             (!('businessName' in data) || data.businessName == null || (data.businessName is string && data.businessName.size() <= 100)) &&
+             data.categoryId is string && data.categoryId.size() >= 2 && data.categoryId.size() <= 60 &&
+             data.mobileNumber is string && data.mobileNumber.size() >= 3 && data.mobileNumber.size() <= 24 &&
+             data.whatsappNumber is string && data.whatsappNumber.size() <= 24 &&
+             data.division is string && data.division.size() >= 2 && data.division.size() <= 50 &&
+             data.district is string && data.district.size() >= 2 && data.district.size() <= 50 &&
+             data.upazila is string && data.upazila.size() >= 2 && data.upazila.size() <= 60 &&
+             data.addressDetail is string && data.addressDetail.size() >= 2 && data.addressDetail.size() <= 200 &&
+             data.bio is string && data.bio.size() <= 500 &&
+             data.serviceHours is string && data.serviceHours.size() >= 1 && data.serviceHours.size() <= 80 &&
+             data.latitude is number && data.latitude >= 20.0 && data.latitude <= 27.5 &&
+             data.longitude is number && data.longitude >= 87.5 && data.longitude <= 93.5 &&
+             data.isApproved is bool &&
+             data.sourceType is string && data.sourceType in ['COMMUNITY', 'PUBLIC_DIRECTORY'] &&
+             (!('photoLabel' in data) || data.photoLabel == null || (data.photoLabel is string && data.photoLabel.size() <= 60)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidReview(data) {
+      return data.reviewerUid is string && data.reviewerUid.size() >= 1 && data.reviewerUid.size() <= 128 &&
+             data.reviewerName is string && data.reviewerName.size() >= 1 && data.reviewerName.size() <= 80 &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             data.comment is string && data.comment.size() <= 600 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // Admins registry (managed server-side / console only)
+    match /admins/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    // User preferences (strictly isolated to owner)
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'languageMode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'languageMode', 'division', 'district', 'upazila', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'languageMode', 'division', 'district', 'upazila', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Saved favorite providers (path wildcard isolation; no existing() in allow list)
+      match /favorites/{providerId} {
+        allow get, list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(providerId) &&
+                         incoming().keys().hasAll(['userId', 'providerId', 'providerName', 'categoryId', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'providerId', 'providerName', 'categoryId', 'createdAt']) &&
+                         isValidFavorite(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(providerId);
+      }
+    }
+
+    // Service providers directory
+    match /providers/{providerId} {
+      allow get: if isSignedIn() && isValidId(providerId) &&
+                    (existing().isApproved == true || existing().ownerId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn() &&
+                     (resource.data.isApproved == true || resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(providerId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       (incoming().isApproved == false || isAdmin()) &&
+                       incoming().keys().hasAll([
+                         'ownerId', 'fullName', 'categoryId', 'mobileNumber', 'whatsappNumber',
+                         'division', 'district', 'upazila', 'addressDetail', 'bio',
+                         'serviceHours', 'latitude', 'longitude', 'isApproved', 'sourceType',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerId', 'fullName', 'businessName', 'categoryId', 'mobileNumber', 'whatsappNumber',
+                         'division', 'district', 'upazila', 'addressDetail', 'bio',
+                         'serviceHours', 'latitude', 'longitude', 'isApproved', 'sourceType',
+                         'photoLabel', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidProvider(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(providerId) &&
+                       isValidProvider(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Tier 1: Admin moderation & edits
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+                           'fullName', 'businessName', 'categoryId', 'mobileNumber', 'whatsappNumber',
+                           'division', 'district', 'upazila', 'addressDetail', 'bio',
+                           'serviceHours', 'latitude', 'longitude', 'isApproved', 'sourceType',
+                           'photoLabel', 'updatedAt'
+                         ])) ||
+                         // Tier 2: Owner profile edits (cannot self-approve or alter moderation/sourceType)
+                         (existing().ownerId == request.auth.uid &&
+                          incoming().isApproved == existing().isApproved &&
+                          incoming().sourceType == existing().sourceType &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'fullName', 'businessName', 'categoryId', 'mobileNumber', 'whatsappNumber',
+                            'division', 'district', 'upazila', 'addressDetail', 'bio',
+                            'serviceHours', 'latitude', 'longitude', 'photoLabel', 'updatedAt'
+                          ]))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(providerId) &&
+                       (existing().ownerId == request.auth.uid || isAdmin());
+
+      // Provider ratings & reviews subcollection
+      match /reviews/{reviewId} {
+        allow get: if isSignedIn() && isValidId(providerId) && isValidId(reviewId);
+        allow list: if isSignedIn();
+
+        allow create: if isSignedIn() &&
+                         isValidId(providerId) &&
+                         isValidId(reviewId) &&
+                         incoming().reviewerUid == request.auth.uid &&
+                         incoming().keys().hasAll(['reviewerUid', 'reviewerName', 'rating', 'comment', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['reviewerUid', 'reviewerName', 'rating', 'comment', 'createdAt', 'updatedAt']) &&
+                         isValidReview(incoming()) &&
+                         exists(/databases/$(database)/documents/providers/$(providerId));
+
+        allow update: if isSignedIn() &&
+                         isValidId(providerId) &&
+                         isValidId(reviewId) &&
+                         isValidReview(incoming()) &&
+                         incoming().reviewerUid == existing().reviewerUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         (existing().reviewerUid == request.auth.uid || isAdmin()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['reviewerName', 'rating', 'comment', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(providerId) && isValidId(reviewId) &&
+                         (existing().reviewerUid == request.auth.uid || isAdmin());
+      }
+    }
+  }
+}
